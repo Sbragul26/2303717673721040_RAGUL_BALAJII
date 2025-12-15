@@ -9,7 +9,7 @@ const double INF = 1e18;
 int main() {
 
     freopen("Input_Milestone1_Testcase4.json", "r", stdin);
-    freopen("output4.json", "w", stdout);
+    freopen("TestCase_1_4.json", "w", stdout);
 
     json input;
     cin >> input;
@@ -35,7 +35,6 @@ int main() {
         for (int j = 0; j < n; j++)
             dist[i][j] = hypot(dies[i].first - dies[j].first,
                                dies[i].second - dies[j].second);
-
 
     vector<double> startDist(n);
     for (int i = 0; i < n; i++)
@@ -94,17 +93,20 @@ int main() {
     }
     reverse(path.begin(), path.end());
 
+    // ---- Precision handling ----
     double totalTime = totalDist / v;
+    totalTime = round(totalTime * 1000.0) / 1000.0;  // 3 decimals
 
-    // Output JSON
     json output;
     output["TotalTime"] = totalTime;
     output["Path"] = json::array();
 
-    for (auto &p : path)
-        output["Path"].push_back({p.first, p.second});
+    for (auto &p : path) {
+        long long x = llround(p.first);
+        long long y = llround(p.second);
+        output["Path"].push_back({x, y});
+    }
 
-    cout << fixed << setprecision(3) << output << endl;
-
+    cout << output << endl;
     return 0;
 }
