@@ -6,7 +6,6 @@ using json = nlohmann::json;
 
 const double INF = 1e18;
 
-/* ---------------- Geometry ---------------- */
 
 pair<double,double> compute_centroid(const json &corners){
     double cx = 0, cy = 0;
@@ -34,7 +33,6 @@ double die_angle(const json &corners){
     return normalize_angle(atan2(dy, dx) * 180.0 / M_PI);
 }
 
-/* ---------------- Main ---------------- */
 
 int main(){
 
@@ -70,15 +68,14 @@ int main(){
             dist[i][j] = hypot(dies[i].first - dies[j].first,
                                dies[i].second - dies[j].second);
 
-    /* -------- TSP with TIME optimization (angle-aware) -------- */
+
 
     int FULL = 1 << n;
-    // dp[mask][i][rot] = min time to visit cities in mask, ending at i with rotation rot (0-3)
+
     vector<vector<vector<double>>> dp(FULL, vector<vector<double>>(n, vector<double>(4, INF)));
     vector<vector<vector<pair<int,int>>>> parent(FULL, vector<vector<pair<int,int>>>(n, vector<pair<int,int>>(4, {-1,-1})));
 
-    // Start at position 0 (initial position) with initial angle
-    // For position 0, rotation doesn't matter, so we only initialize rot=0
+
     dp[1][0][0] = 0;
 
     for(int mask=1; mask<FULL; mask++){
@@ -90,14 +87,14 @@ int main(){
                 
                 double angle_i = normalize_angle(dieAngles[i] + 90.0 * rot_i);
                 
-                for(int j=1;j<n;j++){  // j starts from 1 (skip initial position)
+                for(int j=1;j<n;j++){  
                     if(mask & (1<<j)) continue;
                     
                     int nmask = mask | (1<<j);
                     double moveDist = dist[i][j];
                     double tStage = moveDist / stageV;
                     
-                    // Try all 4 rotations for die j
+               
                     for(int rot_j=0; rot_j<4; rot_j++){
                         double angle_j = normalize_angle(dieAngles[j] + 90.0 * rot_j);
                         double rotDiff = angle_diff(angle_i, angle_j);
@@ -117,7 +114,7 @@ int main(){
 
     int mask = FULL - 1, last = -1, lastRot = -1;
     double best = INF;
-    for(int i=1;i<n;i++){  // Find best ending position among actual dies (not initial pos)
+    for(int i=1;i<n;i++){  
         for(int r=0;r<4;r++){
             if(dp[mask][i][r] < best){
                 best = dp[mask][i][r];
@@ -129,8 +126,7 @@ int main(){
 
     vector<int> order;
     vector<int> rotations;
-    
-    // Reconstruct path
+  
     while(last != -1 && last != 0){  // Stop when we reach initial position (0) or end
         order.push_back(last);
         rotations.push_back(lastRot);
