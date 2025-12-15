@@ -49,8 +49,8 @@ double calculate_motion_time(double distance, double max_velocity, double accele
 }
 
 int main(){
-    freopen("Input_Milestone3_Testcase2.json","r",stdin);
-    freopen("TestCase_3_2.json","w",stdout);
+    freopen("Input_Milestone3_Testcase1.json","r",stdin);
+    freopen("TestCase_3_1.json","w",stdout);
 
     json input;
     cin >> input;
