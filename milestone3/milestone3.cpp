@@ -35,10 +35,9 @@ double die_angle(const json &corners){
 
 double calculate_motion_time(double distance, double max_velocity, double acceleration){
     if(distance < EPS) return 0.0;
-    
+    if(acceleration < EPS) return distance / max_velocity; // avoid div by zero
     double t_accel = max_velocity / acceleration;
     double d_accel = 0.5 * acceleration * t_accel * t_accel;
-    
     if(2 * d_accel <= distance){
         double d_cruise = distance - 2 * d_accel;
         double t_cruise = d_cruise / max_velocity;
@@ -75,19 +74,10 @@ int main(){
 
     int n = dies.size();
 
-    // Use map-based DP for memory efficiency
-    // State: (visited_mask, current_die, current_rotation)
-    map<tuple<long long, int, int>, double> dp;
-    map<tuple<long long, int, int>, tuple<long long, int, int>> parent;
-
-    // Initial state: at initial position with initial angle
-    // We use a virtual die at index n for the initial position
-    long long initial_mask = 0;
-    dp[{initial_mask, n, 0}] = 0;
-
-    // Store initial position
+    // Add initial position as virtual die
     dies.push_back({sx, sy});
     dieAngles.push_back(curAngle);
+    int start = n; // index of initial position
 
     // Precompute distances
     vector<vector<double>> dist(n+1, vector<double>(n+1));
@@ -96,90 +86,77 @@ int main(){
             dist[i][j] = hypot(dies[i].first - dies[j].first,
                                dies[i].second - dies[j].second);
 
-    // BFS-style DP
-    priority_queue<tuple<double, long long, int, int>, 
-                   vector<tuple<double, long long, int, int>>,
-                   greater<tuple<double, long long, int, int>>> pq;
-    
-    pq.push({0, initial_mask, n, 0});
-
-    long long full_mask = (1LL << n) - 1;
-    double best_time = INF;
-    tuple<long long, int, int> best_state;
-
-    while(!pq.empty()){
-        auto [curr_time, mask, i, rot_i] = pq.top();
-        pq.pop();
-
-        auto state = make_tuple(mask, i, rot_i);
-        if(dp.count(state) && dp[state] < curr_time - EPS) continue;
-
-        // Check if all dies visited
-        if(mask == full_mask && i < n){
-            if(curr_time < best_time){
-                best_time = curr_time;
-                best_state = state;
-            }
-            continue;
+    // Precompute optimal rotation time between dies (assuming rotation only)
+    vector<vector<double>> rotTime(n+1, vector<double>(n+1));
+    for(int i=0;i<=n;i++){
+        for(int j=0;j<n;j++){
+            double da = angle_diff(dieAngles[i], dieAngles[j]);
+            rotTime[i][j] = calculate_motion_time(da, camV, camA);
         }
+    }
 
-        double angle_i = normalize_angle(dieAngles[i] + 90.0 * rot_i);
+    int full_mask = (1<<n) - 1;
+    vector<vector<double>> dp(1<<n, vector<double>(n, INF));
+    vector<vector<int>> parent(1<<n, vector<int>(n, -1));
 
-        // Try visiting each unvisited die
-        for(int j=0; j<n; j++){
-            if(mask & (1LL << j)) continue;
+    // Initialize DP from start position
+    for(int j=0;j<n;j++){
+        double time = max(dist[start][j] / max(stageV, EPS), rotTime[start][j]);
+        dp[1<<j][j] = time;
+    }
 
-            long long new_mask = mask | (1LL << j);
-            double moveDist = dist[i][j];
-            double tStage = calculate_motion_time(moveDist, stageV, stageA);
+    // Bitmask DP
+    for(int mask=1; mask<=full_mask; mask++){
+        for(int u=0; u<n; u++){
+            if(!(mask & (1<<u))) continue;
+            if(dp[mask][u] >= INF) continue;
 
-            // Try all 4 rotations
-            for(int rot_j=0; rot_j<4; rot_j++){
-                double angle_j = normalize_angle(dieAngles[j] + 90.0 * rot_j);
-                double rotDiff = angle_diff(angle_i, angle_j);
-                double tCam = calculate_motion_time(rotDiff, camV, camA);
-
-                double new_time = curr_time + max(tStage, tCam);
-                auto new_state = make_tuple(new_mask, j, rot_j);
-
-                if(!dp.count(new_state) || new_time < dp[new_state] - EPS){
-                    dp[new_state] = new_time;
-                    parent[new_state] = state;
-                    pq.push({new_time, new_mask, j, rot_j});
+            for(int v=0; v<n; v++){
+                if(mask & (1<<v)) continue;
+                int new_mask = mask | (1<<v);
+                double tMove = calculate_motion_time(dist[u][v], stageV, stageA);
+                double tRot  = rotTime[u][v];
+                double new_time = dp[mask][u] + max(tMove, tRot);
+                if(new_time < dp[new_mask][v]){
+                    dp[new_mask][v] = new_time;
+                    parent[new_mask][v] = u;
                 }
             }
         }
     }
 
+    // Find best end die
+    double best_time = INF;
+    int last = -1;
+    for(int i=0;i<n;i++){
+        if(dp[full_mask][i] < best_time){
+            best_time = dp[full_mask][i];
+            last = i;
+        }
+    }
+
     // Reconstruct path
+    vector<int> order;
+    int mask = full_mask;
+    while(last != -1){
+        order.push_back(last);
+        int temp = parent[mask][last];
+        mask ^= (1<<last);
+        last = temp;
+    }
+    reverse(order.begin(), order.end());
+
     vector<pair<double,double>> path;
     path.push_back({sx, sy});
+    for(int idx : order)
+        path.push_back(dies[idx]);
 
-    if(best_time < INF){
-        vector<int> order;
-        auto curr = best_state;
-        
-        while(parent.count(curr)){
-            auto [mask, die_idx, rot] = curr;
-            if(die_idx < n) order.push_back(die_idx);
-            curr = parent[curr];
-        }
-        
-        reverse(order.begin(), order.end());
-        
-        for(int idx : order){
-            path.push_back(dies[idx]);
-        }
-    }
-
-    // Generate output
+    // Output
     json output;
     output["Path"] = json::array();
-    for(auto [x, y] : path){
+    for(auto [x, y] : path)
         output["Path"].push_back({x, y});
-    }
-
-    output["TotalTime"] = round(best_time * 1000.0) / 1000.0;
+    output["TotalTime"] = round(best_time * 1000.0)/1000.0;
 
     cout << setw(2) << output << endl;
     return 0;
