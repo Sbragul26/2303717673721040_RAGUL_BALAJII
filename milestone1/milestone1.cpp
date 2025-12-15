@@ -7,7 +7,6 @@ using json = nlohmann::json;
 const double INF = 1e18;
 
 int main() {
-
     freopen("Input_Milestone1_Testcase4.json", "r", stdin);
     freopen("TestCase_1_4.json", "w", stdout);
 
@@ -18,51 +17,41 @@ int main() {
     double sy = input["InitialPosition"][1];
     double v  = input["StageVelocity"];
 
-    vector<pair<double, double>> dies;
+    vector<pair<double,double>> dies;
     for (auto &die : input["Dies"]) {
-        double cx = 0, cy = 0;
-        for (auto &corner : die["Corners"]) {
-            cx += corner[0].get<double>();
-            cy += corner[1].get<double>();
+        double cx=0, cy=0;
+        for (auto &c : die["Corners"]) {
+            cx += c[0].get<double>();
+            cy += c[1].get<double>();
         }
-        dies.push_back({cx / 4.0, cy / 4.0});
+        dies.push_back({cx/4.0, cy/4.0});
     }
 
+    dies.insert(dies.begin(), {sx, sy});
     int n = dies.size();
 
     vector<vector<double>> dist(n, vector<double>(n));
-    for (int i = 0; i < n; i++)
-        for (int j = 0; j < n; j++)
+    for(int i=0;i<n;i++)
+        for(int j=0;j<n;j++)
             dist[i][j] = hypot(dies[i].first - dies[j].first,
                                dies[i].second - dies[j].second);
 
-    vector<double> startDist(n);
-    for (int i = 0; i < n; i++)
-        startDist[i] = hypot(dies[i].first - sx,
-                             dies[i].second - sy);
-
     int FULL = 1 << n;
-
     vector<vector<double>> dp(FULL, vector<double>(n, INF));
     vector<vector<int>> parent(FULL, vector<int>(n, -1));
 
-    // Base cases
-    for (int i = 0; i < n; i++)
-        dp[1 << i][i] = startDist[i];
+    dp[1][0] = 0;
 
-    // DP transitions
-    for (int mask = 0; mask < FULL; mask++) {
-        for (int i = 0; i < n; i++) {
-            if (!(mask & (1 << i))) continue;
-            if (dp[mask][i] == INF) continue;
+    for(int mask=1; mask<FULL; mask++){
+        for(int i=0;i<n;i++){
+            if(!(mask & (1<<i))) continue;
+            if(dp[mask][i]==INF) continue;
 
-            for (int j = 0; j < n; j++) {
-                if (mask & (1 << j)) continue;
-
-                int nmask = mask | (1 << j);
+            for(int j=1;j<n;j++){
+                if(mask & (1<<j)) continue;
+                int nmask = mask | (1<<j);
                 double nd = dp[mask][i] + dist[i][j];
-
-                if (nd < dp[nmask][j]) {
+                if(nd < dp[nmask][j]){
                     dp[nmask][j] = nd;
                     parent[nmask][j] = i;
                 }
@@ -70,43 +59,38 @@ int main() {
         }
     }
 
-    // Find best end
-    double totalDist = INF;
+    double best = INF;
     int last = -1;
-    int finalMask = FULL - 1;
+    int finalMask = FULL-1;
 
-    for (int i = 0; i < n; i++) {
-        if (dp[finalMask][i] < totalDist) {
-            totalDist = dp[finalMask][i];
+    for(int i=1;i<n;i++){
+        if(dp[finalMask][i] < best){
+            best = dp[finalMask][i];
             last = i;
         }
     }
 
-    // Reconstruct path
-    vector<pair<double, double>> path;
+    vector<pair<double,double>> path;
     int mask = finalMask;
-    while (last != -1) {
+    while(last!=-1){
         path.push_back(dies[last]);
         int p = parent[mask][last];
-        mask ^= (1 << last);
+        mask ^= (1<<last);
         last = p;
     }
     reverse(path.begin(), path.end());
+    path.insert(path.begin(), dies[0]);
 
-    // ---- Precision handling ----
-    double totalTime = totalDist / v;
-    totalTime = round(totalTime * 1000.0) / 1000.0;  // 3 decimals
+    double totalTime = best / v;
 
     json output;
-    output["TotalTime"] = totalTime;
     output["Path"] = json::array();
+    output["TotalTime"] = totalTime;
 
-    for (auto &p : path) {
-        long long x = llround(p.first);
-        long long y = llround(p.second);
-        output["Path"].push_back({x, y});
-    }
+    for(auto &p:path)
+        output["Path"].push_back({p.first, p.second});
 
     cout << output << endl;
+
     return 0;
 }
