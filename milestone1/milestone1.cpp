@@ -27,7 +27,6 @@ int main() {
     }
 
     int n = dies.size();
-
     vector<bool> visited(n, false);
     vector<pair<double, double>> path;
 
@@ -35,12 +34,12 @@ int main() {
     double totalDist = 0.0;
 
     for (int step = 0; step < n; step++) {
-        double best = INT_MAX;
+        double best = DBL_MAX;
         int idx = -1;
 
         for (int i = 0; i < n; i++) {
             if (!visited[i]) {
-                double d = hypot(dies[i].first - cx,dies[i].second - cy);
+                double d = hypot(dies[i].first - cx, dies[i].second - cy);
                 if (d < best) {
                     best = d;
                     idx = i;
@@ -57,19 +56,16 @@ int main() {
 
     double totalTime = totalDist / v;
 
+    // ---- OUTPUT FORMAT CHANGE HERE ----
     json output;
-    output["Result"]["TotalDistance"] = totalDist;
-    output["Result"]["TotalTime"]     = totalTime;
-    output["Result"]["Path"]          = json::array();
+    output["TotalTime"] = totalTime;
+    output["Path"] = json::array();
 
     for (auto &p : path) {
-        output["Result"]["Path"].push_back({
-            {"X", p.first},
-            {"Y", p.second}
-        });
+        output["Path"].push_back({p.first, p.second});
     }
 
-    cout << fixed << setprecision(3) << output << "\n";
+    cout << fixed << setprecision(3) << output << endl;
 
     return 0;
 }
